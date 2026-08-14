@@ -339,6 +339,7 @@ export async function appendServer(ctx: unknown, path: string, yaml: string): Pr
  */
 export async function openFile(ctx: unknown, path: string): Promise<{ ok: boolean; error?: string; exitCode?: unknown }> {
   const get = (name: string): unknown => (ctx as { get?(key: string): unknown }).get?.(name)
+  const fsSvc = get('fs') as FsLike | undefined
   const subprocess = get('subprocess') as {
     spawn?(spec: { argv: string[]; cwd: string; stdio: { stdin: string; stdout: string; stderr: string }; graceMs: number }): {
       done: Promise<{ exitCode: number | null; signal: string | null }>
@@ -347,6 +348,20 @@ export async function openFile(ctx: unknown, path: string): Promise<{ ok: boolea
   try {
     if (subprocess === undefined || typeof subprocess.spawn !== 'function') {
       return { ok: false, error: 'subprocess service unavailable' }
+    }
+    // A missing config file has nothing to open: create an empty patch first
+    // (the same ensure-on-open the project layer uses), so the opener never
+    // silently no-ops on a nonexistent path.
+    if (fsSvc !== undefined) {
+      try {
+        const target = await fsSvc.resolve(path)
+        const info = await fsSvc.stat(target)
+        if (info === undefined) {
+          await fsSvc.writeText(target, '- insert: []\n', { kind: 'createIfAbsent' }, undefined, WRITE_POLICY)
+        }
+      } catch {
+        /* contained: if we cannot stat or create, the open below reports */
+      }
     }
     const argv = process.platform === 'win32'
       ? ['powershell.exe', '-NoProfile', '-Command', `Invoke-Item -LiteralPath '${path.replace(/'/g, "''")}'`]
