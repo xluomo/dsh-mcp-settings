@@ -21,3 +21,8 @@ lib/
 
 # local planning doc (internal; public info lives in README)
 plan.md
+
+# local dev environment
+.npmrc
+.pnpm-store/
+.dsh/
