@@ -15,13 +15,13 @@
 1. 从 [GitHub Releases](https://github.com/xluomo/dsh-mcp-settings/releases) 下载最新 tarball:
 
    ```sh
-   curl -LO https://github.com/xluomo/dsh-mcp-settings/releases/download/v0.1.1/dsh-mcp-settings-0.1.1.tgz
+   curl -LO https://github.com/xluomo/dsh-mcp-settings/releases/download/v0.1.2/dsh-mcp-settings-0.1.2.tgz
    ```
 
 2. 安装到 profile:
 
    ```sh
-   dsh plugin --profile web add ./dsh-mcp-settings-0.1.1.tgz
+   dsh plugin --profile web add ./dsh-mcp-settings-0.1.2.tgz
    ```
 
 3. 重启 `dsh web`。设置 → 侧边栏出现 **MCP**。
@@ -43,7 +43,7 @@
 ```sh
 pnpm install
 pnpm build   # 产出 lib/index.js 与 lib/client.js
-pnpm pack    # 产出 dsh-mcp-settings-0.1.1.tgz
+pnpm pack    # 产出 dsh-mcp-settings-0.1.2.tgz
 ```
 
 将 tarball 作为 GitHub Releases 资产发布。
