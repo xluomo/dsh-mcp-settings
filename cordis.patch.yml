@@ -1,0 +1,5 @@
+# dsh-mcp-settings — bundle patch layer. Mounts the plugin into a profile;
+# the browser half is discovered via the package.json dsh.client manifest.
+- insert:
+    - id: mcp-settings
+      name: 'dsh-mcp-settings'

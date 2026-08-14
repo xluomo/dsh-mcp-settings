@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+coverage/
+
+# environment
+.env
+.env.local
+
+# logs
+*.log
+
+# OS
+.DS_Store
+
+# local planning doc (internal; public info lives in README)
+plan.md
