@@ -1,56 +1,44 @@
 # dsh-mcp-settings
 
-DSH 设置页侧边栏新增 **[MCP]** 选项:可视化各配置来源中的 MCP 服务器,并支持新增(运行时可直接写配置时直接落盘,否则复制 YAML + 打开配置文件)。
-
-- 状态:**已验收**;发布渠道为 **GitHub Releases**(tarball 资产),不发布 npm。
-- 对外信息以本 README 为准。
-
-## 安装(使用者)
-
-从 [GitHub Releases](https://github.com/xluomo/dsh-mcp-settings/releases) 下载对应版本的 tarball,然后安装到 profile:
-
-```sh
-curl -LO https://github.com/xluomo/dsh-mcp-settings/releases/download/v0.1.0/dsh-mcp-settings-0.1.0.tgz
-dsh plugin --profile web add ./dsh-mcp-settings-0.1.0.tgz
-```
-
-重启 `dsh web` 后,设置 → 侧边栏出现 **MCP**。
+在 DSH 设置中新增 **[MCP]** 页面:可视化各配置来源中的 MCP 服务器,并支持新增 MCP 服务器。
 
 ## 功能
 
-- **生效视图**:`ctx.loader.entries()` 过滤 `@deepseek-ai/dsh-mcp-client`,展示合成、`!!js` 已求值的服务器配置与启停状态;env/headers 值脱敏(仅键名)。
-- **配置来源**:全局级(profile 用户层 `~/.dsh/profiles/<name>/cordis.patch.yml`)命中行与行号;`--patch` overlay 以说明展示。
-- **新增**:表单生成 `insert` YAML;Host 实测可写时直接追加写文件(配置 HMR 热生效),否则 [复制新增配置] + [打开配置]。
-- **通道**:Host 以 `webServer` HTTP 路由提供 `/mcp-settings/*`(外部 bundle 无法加入编译期固定的 client remote 集合);Client 用 `fetch` 调用。
-- 视觉:完全走 `--dsw-alias-*` 主题变量,与 [设置 → 模型] 设计语言一致(弹层 bg-layer-2、输入框 bg-layer-1、胶囊按钮、语言选择器式下拉)。
+- **MCP 服务器列表**:展示组合中生效的 MCP 服务器(serverName、传输方式、命令/URL、参数、环境变量与请求头、调用超时、启停状态)
+- **配置来源**:全局级(profile 用户层 `~/.dsh/profiles/<name>/cordis.patch.yml`)中声明的 MCP 行及行号
+- **新增 MCP 服务器**:表单生成配置片段;可写入时保存到配置文件(自动热生效),否则复制生成的 YAML 并打开配置文件
+- **安全**:环境变量与请求头只显示键名,不显示值
+- **主题适配**:UI 使用 DSH 主题变量,自动跟随明暗主题
 
-## 结构
+## 安装
 
-```
-src/
-├── index.ts          # Host 入口:webServer HTTP 路由(config/append/open)
-├── gateway.ts        # 数据收集:loader 扫描 + profile patch 解析 + 可写性探测 + 追加/打开
-└── client/
-    ├── index.ts      # Client 入口:settings.section 注册
-    ├── http-api.ts   # fetch 通道(fetch /mcp-settings/*)
-    └── McpSection.tsx # 设置页组件
-package.json          # dsh.bundle + dsh.client 双清单
-cordis.patch.yml      # 挂载行
-```
+1. 从 [GitHub Releases](https://github.com/xluomo/dsh-mcp-settings/releases) 下载最新 tarball:
 
-## 构建与发布
+   ```sh
+   curl -LO https://github.com/xluomo/dsh-mcp-settings/releases/download/v0.1.0/dsh-mcp-settings-0.1.0.tgz
+   ```
+
+2. 安装到 profile:
+
+   ```sh
+   dsh plugin --profile web add ./dsh-mcp-settings-0.1.0.tgz
+   ```
+
+3. 重启 `dsh web`。设置 → 侧边栏出现 **MCP**。
+
+运行时依赖(`@deepseek-ai/*`、`react`)由 DSH profile 提供,无需额外安装。
+
+## 构建
 
 ```sh
-pnpm install && pnpm build   # 产出 lib/index.js + lib/client.js
-pnpm pack                    # 产出 dsh-mcp-settings-0.1.0.tgz
+pnpm install
+pnpm build   # 产出 lib/index.js 与 lib/client.js
+pnpm pack    # 产出 dsh-mcp-settings-0.1.0.tgz
 ```
 
-把 `.tgz` 作为 **GitHub Releases** 资产上传(如 `v0.1.0`),使用者按上文从 Releases 下载安装。
+将 tarball 作为 GitHub Releases 资产发布。
 
-依赖说明:运行时 `@deepseek-ai/*` 与 `react` 由 DSH profile 提供(本机 `~/.dsh/profiles/node_modules`);构建仅需 `tsdown`。
+## 限制
 
-## 已知限制
-
-- bundle 层自带的 MCP 行未逐层解析,经 loader 体现在生效视图。
-- `--patch` overlay 行无法精确归因(路径不暴露),以说明展示。
-- agent preset 与 home 用户层(`~/.dsh/cordis.patch.yml`)按决策不纳入读取。
+- 配置来源仅解析全局级(profile 用户层);`--patch` overlay、home 用户层与 agent preset 中的 MCP 不在范围内
+- 环境变量与请求头仅显示键名,不显示值
