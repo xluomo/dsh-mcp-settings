@@ -21,6 +21,72 @@ export interface McpSectionProps {
   api: McpApi | undefined
 }
 
+/**
+ * Section styles, settings-panel design language (Models section): 14/22
+ * body, 12/18 caption, capsule controls (Button outline+sm: h28 r14,
+ * padding 0 10), 32px fields on bg-layer-1 inside a bg-layer-2 dialog, all
+ * via --dsw-alias-* tokens. Injected as a <style> element by the section
+ * (no CSS Modules in this package's build).
+ */
+const STYLES = `
+.dshmcp-wrap{display:flex;flex-direction:column;gap:16px;padding:2px 0;max-width:760px}
+.dshmcp-head{display:flex;align-items:center;gap:10px}
+.dshmcp-title{font-size:16px;line-height:24px;font-weight:500;margin:0;color:var(--dsw-alias-label-primary)}
+.dshmcp-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.dshmcp-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.dshmcp-btn:disabled{opacity:.4;cursor:default}
+.dshmcp-btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
+.dshmcp-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
+.dshmcp-btn-danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.dshmcp-btn-danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
+.dshmcp-muted{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dshmcp-error{color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px}
+.dshmcp-ok{color:var(--dsw-alias-state-success-primary);font-size:12px;line-height:18px}
+.dshmcp-group{display:flex;flex-direction:column;gap:8px}
+.dshmcp-group-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshmcp-group-title{font-size:13px;font-weight:500;margin:0;color:var(--dsw-alias-label-primary)}
+.dshmcp-path{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.dshmcp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.dshmcp-card{border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:transparent}
+.dshmcp-card-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dshmcp-name{font-weight:500;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dshmcp-badge{display:inline-block;padding:1px 6px;border:1px solid var(--dsw-alias-border-l3);border-radius:4px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}
+.dshmcp-badge-stdio{color:var(--dsw-alias-brand-primary)}
+.dshmcp-badge-http{color:var(--dsw-alias-state-success-primary)}
+.dshmcp-badge-active{color:var(--dsw-alias-state-success-primary)}
+.dshmcp-badge-disabled{color:var(--dsw-alias-label-tertiary)}
+.dshmcp-row{font-size:12px;line-height:18px;display:flex;gap:6px;align-items:baseline}
+.dshmcp-row-label{color:var(--dsw-alias-label-secondary);flex:none}
+.dshmcp-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:18px;word-break:break-all;color:var(--dsw-alias-label-primary)}
+.dshmcp-chip{display:inline-block;font-size:11px;line-height:16px;padding:1px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;margin:2px 4px 2px 0;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary)}
+.dshmcp-hit{font-size:12px;line-height:18px;display:flex;gap:8px;align-items:baseline}
+.dshmcp-line{color:var(--dsw-alias-label-tertiary);font-size:11px}
+.dshmcp-overlay{position:fixed;inset:0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);display:flex;align-items:flex-start;justify-content:center;z-index:100;overflow:auto;padding:48px 16px}
+.dshmcp-form{box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-inverted);border-radius:24px;padding:24px;width:min(560px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:var(--dsw-shadow-lv3)}
+.dshmcp-field{display:flex;flex-direction:column;gap:6px}
+.dshmcp-label{font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary)}
+.dshmcp-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;font:inherit;font-size:14px;line-height:22px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+.dshmcp-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.dshmcp-input::placeholder{color:var(--dsw-alias-label-dimmed)}
+.dshmcp-input:disabled{opacity:.6;cursor:default}
+.dshmcp-select{box-sizing:border-box;display:inline-flex;align-items:center;gap:12px;height:36px;padding:0 14px;border:none;border-radius:18px;background:var(--dsw-alias-bg-module-platform);font:inherit;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;position:relative;z-index:51}
+.dshmcp-select:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshmcp-select-chevron{flex:none;width:9px;height:9px;border-right:1.5px solid currentcolor;border-bottom:1.5px solid currentcolor;transform:rotate(45deg) translate(-1px,-1px)}
+.dshmcp-menu{box-sizing:border-box;position:absolute;top:calc(100% + 4px);left:0;min-width:100%;z-index:52;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;box-shadow:var(--dsw-shadow-lv3);padding:4px;display:flex;flex-direction:column}
+.dshmcp-menu-item{box-sizing:border-box;display:flex;align-items:center;width:100%;text-align:left;padding:8px 10px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
+.dshmcp-menu-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshmcp-menu-item-active{color:var(--dsw-alias-brand-primary)}
+.dshmcp-kvrow{display:flex;gap:6px;align-items:center}
+.dshmcp-kvkey{flex:1}
+.dshmcp-kvval{flex:1.6}
+.dshmcp-preview{box-sizing:border-box;font-size:12px;line-height:18px;font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 10px;white-space:pre;overflow:auto;max-height:180px;color:var(--dsw-alias-label-primary)}
+`
+
+/** Inline stylesheet: keeps every section view styled without CSS Modules. */
+function StyleSheet(): ReactNode {
+  return <style>{STYLES}</style>
+}
+
 interface FormState {
   id: string
   serverName: string
@@ -378,6 +444,7 @@ export function McpSection({ api }: McpSectionProps): ReactNode {
   if (state.status === 'error') {
     return (
       <div className={css.wrap}>
+        <StyleSheet />
         <div className={css.head}>
           <h2 className={css.title}>MCP</h2>
           <button type="button" className={css.btn} onClick={load}>重试</button>
@@ -389,6 +456,7 @@ export function McpSection({ api }: McpSectionProps): ReactNode {
   if (state.status === 'loading' || state.data === null) {
     return (
       <div className={css.wrap}>
+        <StyleSheet />
         <div className={css.head}>
           <h2 className={css.title}>MCP</h2>
         </div>
@@ -403,11 +471,10 @@ export function McpSection({ api }: McpSectionProps): ReactNode {
 
   return (
     <div className={css.wrap}>
+      <StyleSheet />
       <div className={css.head}>
         <h2 className={css.title}>MCP</h2>
-        <button type="button" className={css.btn} onClick={load} disabled={state.status === 'loading'}>
-          {state.status === 'loading' ? '加载中…' : '刷新'}
-        </button>
+        <button type="button" className={css.btn} onClick={load} disabled={false}>刷新</button>
       </div>
 
       <div className={css.group}>

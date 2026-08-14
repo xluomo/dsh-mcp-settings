@@ -8,6 +8,7 @@
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 // Type-only: pulls the settings shell's SlotMap merge ('settings.section').
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import { createElement } from 'react'
 import { McpSection, type McpApi } from './McpSection.tsx'
 
 /** Required services (cordis fiber inject). */
@@ -20,7 +21,7 @@ export function apply(ctx: ClientContext): void {
     () => {
       // The remote face is resolved in apply; components never touch ctx.
       const remote = ctx.get('remote') as { mcpConfig?: McpApi } | undefined
-      return <McpSection api={remote?.mcpConfig} />
+      return createElement(McpSection, { api: remote?.mcpConfig })
     },
   ))
 }

@@ -27,7 +27,7 @@ interface FsLike {
 }
 
 interface LoaderEntry {
-  options: { name: string; config?: Record<string, unknown> }
+  options: { id: string; name: string; config?: Record<string, unknown> }
   disabled?: boolean
 }
 
