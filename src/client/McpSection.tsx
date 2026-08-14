@@ -486,10 +486,9 @@ export function McpSection({ api }: McpSectionProps): ReactNode {
 
       <div className={css.muted}>
         {writable
-          ? '可直接写入配置文件,保存后自动热生效'
-          : '当前无法直接写配置文件(已实测),新增时使用 [复制新增配置] + [打开配置]'}
+          ? `写探测: ${profile?.path ?? ''} 成功`
+          : `写探测: ${profile?.path ?? ''} ${data.writeError ?? ''}。新增配置时打开文件,复制生成的配置到文件中保存`}
       </div>
-      {data.writeError !== null && <div className={css.muted}>写探测: {data.writeError}</div>}
 
       <div className={css.group}>
         <div className={css.groupHead}>
