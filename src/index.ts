@@ -15,6 +15,15 @@ import { appendServer, collectMcpConfig, openFile } from './gateway.ts'
 /** Plugin identity. */
 export const name = 'mcp-settings'
 
+/**
+ * Hard dependency: the web server carrier must be registered before this
+ * plugin applies (loader rows activate concurrently, and ctx.get in apply
+ * would otherwise race the provider). Function plugins export named only —
+ * a default export makes the loader unwrap to the bare function and drop
+ * this inject declaration.
+ */
+export const inject = ['webServer']
+
 interface WebRouteRegistrar {
   register(route: {
     kind: 'exact' | 'prefix'
@@ -90,5 +99,3 @@ export function apply(ctx: Context): void {
     },
   }))
 }
-
-export default apply
