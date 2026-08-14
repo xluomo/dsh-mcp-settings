@@ -2,7 +2,7 @@
 
 DSH 设置页侧边栏新增 **[MCP]** 选项:可视化各配置来源中的 MCP 服务器,并支持新增(运行时可直接写配置时直接落盘,否则复制 YAML + 打开配置文件)。
 
-- 状态:**动态插件原型已验收通过**(mcps-1,11 轮迭代);本仓库为正式发布形态的固化源码,构建链与安装验证是后续 M2 工作(内部开发计划见本地 `plan.md`,不随仓库/包发布)。
+- 状态:**原型已验收**(动态插件 11 轮迭代)+ 正式构建链就绪;发布走 **tarball + GitHub Releases**,不发布 npm。
 - 对外信息以本 README 为准。
 
 ## 功能
@@ -10,28 +10,39 @@ DSH 设置页侧边栏新增 **[MCP]** 选项:可视化各配置来源中的 MCP
 - **生效视图**:`ctx.loader.entries()` 过滤 `@deepseek-ai/dsh-mcp-client`,展示合成、`!!js` 已求值的服务器配置与启停状态;env/headers 值脱敏(仅键名)。
 - **配置来源**:全局级(profile 用户层 `~/.dsh/profiles/<name>/cordis.patch.yml`)命中行与行号;`--patch` overlay 以说明展示。
 - **新增**:表单生成 `insert` YAML;Host 实测可写时直接追加写文件(配置 HMR 热生效),否则 [复制新增配置] + [打开配置]。
+- **通道**:Host 以 `webServer` HTTP 路由提供 `/mcp-settings/*`(外部 bundle 无法加入编译期固定的 client remote 集合);Client 用 `fetch` 调用。
 - 视觉:完全走 `--dsw-alias-*` 主题变量,与 [设置 → 模型] 设计语言一致(弹层 bg-layer-2、输入框 bg-layer-1、胶囊按钮、语言选择器式下拉)。
 
 ## 结构
 
 ```
 src/
-├── index.ts          # Host 入口:McpConfigGateway(TypertRemoteService + @Remote)
+├── index.ts          # Host 入口:webServer HTTP 路由(config/append/open)
 ├── gateway.ts        # 数据收集:loader 扫描 + profile patch 解析 + 可写性探测 + 追加/打开
 └── client/
     ├── index.ts      # Client 入口:settings.section 注册
+    ├── http-api.ts   # fetch 通道(fetch /mcp-settings/*)
     └── McpSection.tsx # 设置页组件
 package.json          # dsh.bundle + dsh.client 双清单
 cordis.patch.yml      # 挂载行
 ```
 
-## 安装(发布后)
+## 构建与发布(tarball)
 
 ```sh
-dsh plugin --profile web add dsh-mcp-settings
+pnpm install && pnpm build   # 产出 lib/index.js + lib/client.js
+pnpm pack                    # 产出 dsh-mcp-settings-0.1.0.tgz
+```
+
+把 `.tgz` 上传到 GitHub Releases。使用者安装:
+
+```sh
+dsh plugin --profile web add ./dsh-mcp-settings-0.1.0.tgz
 ```
 
 重启 `dsh web` 后,设置 → 侧边栏出现 **MCP**。
+
+依赖说明:运行时 `@deepseek-ai/*` 与 `react` 由 DSH profile 提供(本机 `~/.dsh/profiles/node_modules`);构建仅需 `tsdown`。
 
 ## 已知限制
 

@@ -1,39 +1,94 @@
 /**
- * dsh-mcp-settings host half: exposes the MCP configuration snapshot to the
- * browser as a public Remote service (`mcpConfig`), plus the append/open-file
- * write branch actions. Mounted as a plain bundle row; the browser half is
- * discovered through the package.json dsh.client manifest.
+ * dsh-mcp-settings host half: serves the MCP configuration snapshot and the
+ * append/open actions as plain HTTP routes on the web server; the browser
+ * half fetches them.
+ *
+ * No generated Remote service: external bundles cannot join the compiled
+ * client remote assembly (dsh-api-remotes imports a fixed set of generated
+ * `/remote` contributions), so the HTTP route is the portable channel.
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { TypertRemoteService, Remote } from '@deepseek-ai/dsh-typert-protocol'
-import { appendServer, collectMcpConfig, openFile, type McpConfigSnapshot } from './gateway.ts'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { appendServer, collectMcpConfig, openFile } from './gateway.ts'
 
-/** Remote-only gateway serving the MCP settings page. */
-export class McpConfigGateway extends TypertRemoteService {
-  static inject = ['loader']
+/** Plugin identity. */
+export const name = 'mcp-settings'
 
-  constructor(ctx: Context) {
-    super(ctx, 'mcpConfig')
-  }
-
-  /** Read the composed + layered MCP configuration snapshot. */
-  @Remote('list')
-  list(): Promise<McpConfigSnapshot> {
-    return collectMcpConfig(this.ctx)
-  }
-
-  /** Append one mcp-client insert block to a patch file (direct-save branch). */
-  @Remote('appendServer')
-  appendServer(args: { path: string; yaml: string }): Promise<{ ok: boolean; error?: string }> {
-    return appendServer(this.ctx, args.path, args.yaml)
-  }
-
-  /** Open a patch file with the system default editor. */
-  @Remote('openFile')
-  openFile(args: { path: string }): Promise<{ ok: boolean; error?: string; exitCode?: unknown }> {
-    return openFile(this.ctx, args.path)
-  }
+interface WebRouteRegistrar {
+  register(route: {
+    kind: 'exact' | 'prefix'
+    path: string
+    handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
+  }): () => void
 }
 
-export default McpConfigGateway
+/** Send one JSON response. */
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify(body))
+}
+
+/** Collect the request body as UTF-8 text. */
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+    req.on('end', () => { resolve(Buffer.concat(chunks).toString('utf8')) })
+    req.on('error', reject)
+  })
+}
+
+/** Mount the HTTP routes; every registration is an effect of this fiber. */
+export function apply(ctx: Context): void {
+  const webServer = ctx.get('webServer') as WebRouteRegistrar | undefined
+  if (webServer === undefined) return
+
+  ctx.effect(() => webServer.register({
+    kind: 'exact',
+    path: '/mcp-settings/config',
+    handler: async (_req, res) => {
+      try {
+        sendJson(res, 200, await collectMcpConfig(ctx))
+      } catch (error) {
+        sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }))
+
+  ctx.effect(() => webServer.register({
+    kind: 'exact',
+    path: '/mcp-settings/append',
+    handler: async (req, res) => {
+      try {
+        const body = JSON.parse(await readBody(req)) as { path?: unknown; yaml?: unknown }
+        if (typeof body.path !== 'string' || typeof body.yaml !== 'string') {
+          sendJson(res, 400, { ok: false, error: '参数不合法' })
+          return
+        }
+        sendJson(res, 200, await appendServer(ctx, body.path, body.yaml))
+      } catch (error) {
+        sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }))
+
+  ctx.effect(() => webServer.register({
+    kind: 'exact',
+    path: '/mcp-settings/open',
+    handler: async (req, res) => {
+      try {
+        const body = JSON.parse(await readBody(req)) as { path?: unknown }
+        if (typeof body.path !== 'string') {
+          sendJson(res, 400, { ok: false, error: '参数不合法' })
+          return
+        }
+        sendJson(res, 200, await openFile(ctx, body.path))
+      } catch (error) {
+        sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }))
+}
+
+export default apply

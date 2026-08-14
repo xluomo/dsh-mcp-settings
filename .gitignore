@@ -6,6 +6,9 @@ dist/
 coverage/
 lib/
 
+# packed release tarballs (upload to GitHub Releases, never commit)
+*.tgz
+
 # environment
 .env
 .env.local

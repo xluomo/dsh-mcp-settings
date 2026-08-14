@@ -4,7 +4,8 @@
  * loader consumes (window.__ModuleLoader__.load). Externals come from the
  * shared platform module table; everything else is inlined.
  *
- * Types are emitted by tsc (lib/types); tsdown ships JS only.
+ * No decorators remain after the web-server route refactor, so tsdown
+ * bundles the TS sources directly — no tsc transpile step is needed.
  */
 import { defineConfig } from 'tsdown'
 
@@ -26,9 +27,6 @@ const RUNTIME_STORE = '@deepseek-ai/dsh-client-runtime/client'
 /** Everything the client bundle leaves to the loader module table. */
 const CLIENT_EXTERNALS: readonly string[] = [...PLATFORM_MODULES, RUNTIME_STORE]
 
-/** Node-half runtime dependencies, resolved from the host's own packages. */
-const NODE_EXTERNALS: readonly string[] = ['@deepseek-ai/cordis', '@deepseek-ai/dsh-typert-protocol']
-
 export default defineConfig([
   {
     name: 'dsh-mcp-settings',
@@ -40,10 +38,6 @@ export default defineConfig([
     dts: false,
     clean: true,
     fixedExtension: false,
-    deps: {
-      neverBundle: [...NODE_EXTERNALS],
-      alwaysBundle: (id: string) => !NODE_EXTERNALS.includes(id),
-    },
   },
   {
     name: 'dsh-mcp-settings/client',
