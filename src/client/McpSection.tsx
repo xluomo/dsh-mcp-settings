@@ -484,11 +484,15 @@ export function McpSection({ api }: McpSectionProps): ReactNode {
           : <div className={css.grid}>{data.effective.map((server) => <ServerCard key={server.id} server={server} />)}</div>}
       </div>
 
-      <div className={css.muted}>
-        {writable
-          ? `写探测: ${profile?.path ?? ''} 成功`
-          : `写探测: ${profile?.path ?? ''} ${data.writeError ?? ''}。新增配置时打开文件,复制生成的配置到文件中保存`}
-      </div>
+      {profile !== undefined && !profile.exists ? (
+        <div className={css.muted}>配置文件{profile.path}不存在</div>
+      ) : (
+        <div className={css.muted}>
+          {writable
+            ? `写探测: ${profile?.path ?? ''} 成功`
+            : `写探测: ${profile?.path ?? ''} ${data.writeError ?? ''}。新增配置时打开文件,复制生成的配置到文件中保存`}
+        </div>
+      )}
 
       <div className={css.group}>
         <div className={css.groupHead}>

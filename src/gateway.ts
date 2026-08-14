@@ -10,12 +10,23 @@
  *
  * Path resolution deliberately avoids Contexts: the dynamic-guard lessons from
  * the prototype apply here too. `$DSH_HOME` comes from the settings document
- * path, the active profile name from a client bundle path, with an enum
- * fallback over `$DSH_HOME/profiles/*`.
+ * path, the active profile name from a client bundle path, with fallbacks over
+ * `$DSH_HOME/profiles/*`, the `DSH_HOME` environment, the home-directory
+ * default, and finally the `web` profile — so the expected user-level profile
+ * path always resolves, even on a machine that never ran dsh. All paths are
+ * normalized to forward slashes first because settings and bundle paths use
+ * the platform separator.
  *
  * Writability is probed by a no-op write-back of the profile patch: when it
  * succeeds the UI offers direct save, otherwise copy-YAML + open-file.
  */
+
+import { homedir } from 'node:os'
+
+/** Normalize a path to forward slashes so the '/'-based parsers work on every platform. */
+function toPosix(path: string): string {
+  return path.replace(/\\/g, '/')
+}
 
 /** Minimal structural faces of the services this module reads. */
 interface FsLike {
@@ -80,6 +91,9 @@ export interface McpConfigSnapshot {
 
 /** The profile patch file name every profile owns. */
 const PROFILE_PATCH = 'cordis.patch.yml'
+
+/** Last-resort profile name when the runtime cannot identify the active profile. */
+const DEFAULT_PROFILE = 'web'
 
 /** Scan one patch file for @deepseek-ai/dsh-mcp-client rows. */
 export function scanMcpRows(text: string): LayerHit[] {
@@ -166,8 +180,9 @@ export async function collectMcpConfig(ctx: unknown): Promise<McpConfigSnapshot>
   if (settingsSvc !== undefined && typeof settingsSvc.prepareDocument === 'function') {
     try {
       const doc = await settingsSvc.prepareDocument()
-      if (typeof doc === 'string' && doc.includes('/')) {
-        dshHome = doc.slice(0, doc.lastIndexOf('/'))
+      if (typeof doc === 'string') {
+        const normalized = toPosix(doc)
+        if (normalized.includes('/')) dshHome = normalized.slice(0, normalized.lastIndexOf('/'))
       }
     } catch {
       /* contained: path discovery is best-effort */
@@ -177,14 +192,17 @@ export async function collectMcpConfig(ctx: unknown): Promise<McpConfigSnapshot>
   const clientModules = get('clientModules') as { clientPath?(id: string): string | undefined } | undefined
   if (clientModules !== undefined && typeof clientModules.clientPath === 'function') {
     try {
-      const path = clientModules.clientPath('@deepseek-ai/dsh-client-runtime')
-      if (typeof path === 'string') {
+      const resolved = clientModules.clientPath('@deepseek-ai/dsh-client-runtime')
+      if (typeof resolved === 'string') {
+        const path = toPosix(resolved)
         const index = path.indexOf('/profiles/')
         if (index >= 0) {
           if (dshHome === null) dshHome = path.slice(0, index)
           const rest = path.slice(index + '/profiles/'.length)
           const name = rest.slice(0, rest.indexOf('/'))
-          if (name) profileName = name
+          // The launcher-maintained flat fallback under profiles/node_modules
+          // is not a profile.
+          if (name !== '' && name !== 'node_modules') profileName = name
         }
       }
     } catch {
@@ -192,49 +210,72 @@ export async function collectMcpConfig(ctx: unknown): Promise<McpConfigSnapshot>
     }
   }
 
-  if (profileName === null && dshHome !== null && fsSvc !== undefined) {
+  // Expected-home fallback: $DSH_HOME, then the home-directory default.
+  if (dshHome === null) {
+    const fromEnv = process.env.DSH_HOME
+    dshHome = typeof fromEnv === 'string' && fromEnv.trim() !== ''
+      ? toPosix(fromEnv)
+      : `${toPosix(homedir())}/.dsh`
+  }
+
+  if (profileName === null && fsSvc !== undefined) {
     try {
       const dirTarget = await fsSvc.resolve(`${dshHome}/profiles`)
       const entries = await fsSvc.listDir(dirTarget)
-      const candidates: string[] = []
+      const names: string[] = []
       for (const entry of entries) {
-        const name = entry.name
-        if (typeof name !== 'string') continue
+        if (typeof entry.name === 'string' && entry.name !== 'node_modules') names.push(entry.name)
+      }
+      // Prefer the first profile whose patch file already exists; otherwise
+      // the first profile directory (a fresh install may not have written
+      // cordis.patch.yml yet).
+      for (const name of names) {
         const target = await fsSvc.resolve(`${dshHome}/profiles/${name}/${PROFILE_PATCH}`)
         const stat = await fsSvc.stat(target)
-        if (stat !== undefined) candidates.push(name)
+        if (stat !== undefined) {
+          profileName = name
+          break
+        }
       }
-      if (candidates.length > 0) profileName = candidates[0]!
+      if (profileName === null && names.length > 0) profileName = names[0]!
     } catch {
       /* contained */
     }
   }
 
-  const profileDir = dshHome !== null && profileName !== null ? `${dshHome}/profiles/${profileName}` : null
-  if (profileDir !== null) out.profileDir = profileDir
+  // Last resort: this settings page renders only inside the web app, whose
+  // profile dsh auto-initializes on first use.
+  if (profileName === null) profileName = DEFAULT_PROFILE
 
-  const profilePath = profileDir !== null ? profileDir.replace(/\/+$/, '') + `/${PROFILE_PATCH}` : null
+  const profileDir = `${dshHome}/profiles/${profileName}`
+  out.profileDir = profileDir
 
-  if (profilePath !== null && fsSvc !== undefined) {
+  const profilePath = profileDir.replace(/\/+$/, '') + `/${PROFILE_PATCH}`
+
+  // The layer always carries the expected path; a missing patch file is the
+  // first-use state, not a resolution failure.
+  let layer: LayerInfo = { path: profilePath, exists: false, hits: [], error: null }
+  if (fsSvc !== undefined) {
     try {
       const target = await fsSvc.resolve(profilePath)
       const info = await fsSvc.stat(target)
-      if (info === undefined) {
-        out.layers.profile = { path: profilePath, exists: false, hits: [], error: null }
-      } else {
+      if (info !== undefined) {
         const text = await fsSvc.readText(target)
-        out.layers.profile = { path: profilePath, exists: true, hits: scanMcpRows(text), error: null }
+        layer = { path: profilePath, exists: true, hits: scanMcpRows(text), error: null }
       }
     } catch (error) {
-      out.layers.profile = {
+      layer = {
         path: profilePath,
         exists: false,
         hits: [],
         error: error instanceof Error ? error.message : String(error),
       }
     }
+  }
+  out.layers.profile = layer
 
-    // Writability probe: no-op write-back of the profile patch.
+  // Writability probe: no-op write-back of the profile patch.
+  if (fsSvc !== undefined) {
     try {
       const target = await fsSvc.resolve(profilePath)
       const info = await fsSvc.stat(target)
@@ -279,7 +320,9 @@ export async function appendServer(ctx: unknown, path: string, yaml: string): Pr
 }
 
 /**
- * Open a patch file with the system default editor (macOS `open`).
+ * Open a patch file with the system default application. Platform dispatch
+ * mirrors dsh's native path opener: `open` on macOS, `Invoke-Item` through
+ * PowerShell on Windows, `xdg-open` on Linux.
  * @param ctx - the plugin context.
  * @param path - the file to open.
  * @returns the outcome.
@@ -295,8 +338,15 @@ export async function openFile(ctx: unknown, path: string): Promise<{ ok: boolea
     if (subprocess === undefined || typeof subprocess.spawn !== 'function') {
       return { ok: false, error: 'subprocess service unavailable' }
     }
+    const argv = process.platform === 'win32'
+      ? ['powershell.exe', '-NoProfile', '-Command', `Invoke-Item -LiteralPath '${path.replace(/'/g, "''")}'`]
+      : process.platform === 'darwin'
+        ? ['/usr/bin/open', path]
+        : ['xdg-open', path]
     const handle = subprocess.spawn({
-      argv: ['/usr/bin/open', path],
+      argv,
+      // A non-existent cwd would fail the spawn; '/' is the POSIX root and
+      // Windows resolves it to the current drive root.
       cwd: '/',
       stdio: { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' },
       graceMs: 1000,
