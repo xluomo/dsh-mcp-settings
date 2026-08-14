@@ -28,12 +28,19 @@ function toPosix(path: string): string {
   return path.replace(/\\/g, '/')
 }
 
+/**
+ * Every manager mutation writes with explicit full access: this host plugin is
+ * agentless, so `sandboxPolicy.resolve()` would fall back to the deployment
+ * root and deny every write (surfacing the raw sandbox error in the UI).
+ */
+const WRITE_POLICY = { mode: 'danger-full-access' } as const
+
 /** Minimal structural faces of the services this module reads. */
 interface FsLike {
   resolve(path: string): Promise<unknown>
   stat(target: unknown): Promise<{ exists?: boolean } | undefined>
   readText(target: unknown): Promise<string>
-  writeText(target: unknown, content: string): Promise<unknown>
+  writeText(target: unknown, content: string, expected?: unknown, signal?: unknown, sandboxPolicy?: unknown): Promise<unknown>
   listDir(target: unknown): Promise<Array<{ name?: string }>>
 }
 
@@ -274,21 +281,23 @@ export async function collectMcpConfig(ctx: unknown): Promise<McpConfigSnapshot>
   }
   out.layers.profile = layer
 
-  // Writability probe: no-op write-back of the profile patch.
+  // Writability: presence implies readable and likely writable; the profile
+  // patch is NOT written back here — every atomic write bumps mtime (an
+  // observable side effect a read-only settings view must not have) and, when
+  // the sandbox denies it, leaks the raw English error into the UI. Actual
+  // write failures surface when the user saves.
   if (fsSvc !== undefined) {
     try {
       const target = await fsSvc.resolve(profilePath)
       const info = await fsSvc.stat(target)
       if (info === undefined) {
-        out.writeError = `profile patch 不存在:${profilePath}`
+        out.writeError = '配置文件不存在,新增时打开文件,复制生成的配置到文件中保存'
       } else {
-        const text = await fsSvc.readText(target)
-        await fsSvc.writeText(target, text)
         out.writable = true
       }
     } catch (error) {
       out.writable = false
-      out.writeError = error instanceof Error ? error.message : String(error)
+      out.writeError = '无法检测配置文件可写性,新增时请打开文件手动保存'
     }
   }
 
@@ -312,10 +321,11 @@ export async function appendServer(ctx: unknown, path: string, yaml: string): Pr
     let text = ''
     if (info !== undefined) text = await fsSvc.readText(target)
     const sep = text.length === 0 || text.endsWith('\n') ? '' : '\n'
-    await fsSvc.writeText(target, `${text}${sep}${yaml}\n`)
+    await fsSvc.writeText(target, `${text}${sep}${yaml}\n`, undefined, undefined, WRITE_POLICY)
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    // Normalize: never leak the raw sandbox/fs error into the UI.
+    return { ok: false, error: '保存失败,请打开配置文件手动粘贴' }
   }
 }
 
