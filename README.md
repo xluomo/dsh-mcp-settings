@@ -2,8 +2,19 @@
 
 DSH 设置页侧边栏新增 **[MCP]** 选项:可视化各配置来源中的 MCP 服务器,并支持新增(运行时可直接写配置时直接落盘,否则复制 YAML + 打开配置文件)。
 
-- 状态:**原型已验收**(动态插件 11 轮迭代)+ 正式构建链就绪;发布走 **tarball + GitHub Releases**,不发布 npm。
+- 状态:**已验收**;发布渠道为 **GitHub Releases**(tarball 资产),不发布 npm。
 - 对外信息以本 README 为准。
+
+## 安装(使用者)
+
+从 [GitHub Releases](https://github.com/xluomo/dsh-mcp-settings/releases) 下载对应版本的 tarball,然后安装到 profile:
+
+```sh
+curl -LO https://github.com/xluomo/dsh-mcp-settings/releases/download/v0.1.0/dsh-mcp-settings-0.1.0.tgz
+dsh plugin --profile web add ./dsh-mcp-settings-0.1.0.tgz
+```
+
+重启 `dsh web` 后,设置 → 侧边栏出现 **MCP**。
 
 ## 功能
 
@@ -27,20 +38,14 @@ package.json          # dsh.bundle + dsh.client 双清单
 cordis.patch.yml      # 挂载行
 ```
 
-## 构建与发布(tarball)
+## 构建与发布
 
 ```sh
 pnpm install && pnpm build   # 产出 lib/index.js + lib/client.js
 pnpm pack                    # 产出 dsh-mcp-settings-0.1.0.tgz
 ```
 
-把 `.tgz` 上传到 GitHub Releases。使用者安装:
-
-```sh
-dsh plugin --profile web add ./dsh-mcp-settings-0.1.0.tgz
-```
-
-重启 `dsh web` 后,设置 → 侧边栏出现 **MCP**。
+把 `.tgz` 作为 **GitHub Releases** 资产上传(如 `v0.1.0`),使用者按上文从 Releases 下载安装。
 
 依赖说明:运行时 `@deepseek-ai/*` 与 `react` 由 DSH profile 提供(本机 `~/.dsh/profiles/node_modules`);构建仅需 `tsdown`。
 
